@@ -1,0 +1,366 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Default-Deny Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Hardened Global Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'grupopaxsaomatheus@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function hasValidWorkspace(userId) {
+      return existsAfter(/databases/$(database)/documents/users/$(userId)) &&
+        getAfter(/databases/$(database)/documents/users/$(userId)).data.ownerId == userId;
+    }
+
+    // 3. Entity Validation Blueprints (exact bounds from firebase-blueprint.json)
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') && data.ownerId == userId &&
+        data.email is string && data.email.size() >= 1 && data.email.size() <= 200 &&
+        (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 120)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCompany(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'cnpj', 'razaoSocial', 'nomeFantasia', 'regimeTributario',
+        'segmento', 'corTema', 'criadoEm', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'cnpj', 'razaoSocial', 'nomeFantasia', 'regimeTributario',
+        'segmento', 'inscricaoEstadual', 'inscricaoMunicipal', 'telefone', 'email',
+        'corTema', 'logoUrl', 'saldoInicial', 'criadoEm', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+      data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') && data.ownerId == userId &&
+      data.cnpj is string && data.cnpj.size() >= 14 && data.cnpj.size() <= 18 &&
+      data.razaoSocial is string && data.razaoSocial.size() >= 1 && data.razaoSocial.size() <= 200 &&
+      data.nomeFantasia is string && data.nomeFantasia.size() >= 1 && data.nomeFantasia.size() <= 200 &&
+      data.regimeTributario is string && data.regimeTributario.size() <= 40 &&
+      data.regimeTributario in ['Simples Nacional', 'Lucro Presumido', 'Lucro Real', 'MEI'] &&
+      data.segmento is string && data.segmento.size() >= 1 && data.segmento.size() <= 120 &&
+      (!('inscricaoEstadual' in data) || (data.inscricaoEstadual is string && data.inscricaoEstadual.size() <= 40)) &&
+      (!('inscricaoMunicipal' in data) || (data.inscricaoMunicipal is string && data.inscricaoMunicipal.size() <= 40)) &&
+      (!('telefone' in data) || (data.telefone is string && data.telefone.size() <= 30)) &&
+      (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+      data.corTema is string && data.corTema.size() >= 4 && data.corTema.size() <= 20 &&
+      (!('logoUrl' in data) || (data.logoUrl is string && data.logoUrl.size() <= 500)) &&
+      (!('saldoInicial' in data) || (data.saldoInicial is number)) &&
+      data.criadoEm is string && data.criadoEm.size() >= 1 && data.criadoEm.size() <= 40 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidCategory(data, userId) {
+      return data.keys().hasAll(['ownerId', 'nome', 'tipo', 'grupoDRE', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'empresaId', 'nome', 'tipo', 'grupoDRE', 'cor', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') && data.ownerId == userId &&
+        (!('empresaId' in data) || (data.empresaId is string && data.empresaId.size() <= 128)) &&
+        data.nome is string && data.nome.size() >= 1 && data.nome.size() <= 120 &&
+        data.tipo is string && data.tipo.size() <= 10 && data.tipo in ['RECEITA', 'DESPESA'] &&
+        data.grupoDRE is string && data.grupoDRE.size() <= 40 &&
+        data.grupoDRE in [
+          'RECEITA_BRUTA', 'DEDUCAO_RECEITA', 'CUSTO_OPERACIONAL',
+          'DESPESA_ADMINISTRATIVA', 'DESPESA_COMERCIAL', 'DESPESA_PESSOAL',
+          'DESPESA_TRIBUTARIA', 'DESPESA_FINANCEIRA', 'OUTRAS'
+        ] &&
+        (!('cor' in data) || (data.cor is string && data.cor.size() <= 20)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBankAccount(data, userId) {
+      return data.keys().hasAll(['ownerId', 'empresaId', 'nomeBanco', 'tipoConta', 'saldoInicial', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'empresaId', 'nomeBanco', 'tipoConta', 'agencia', 'numeroConta', 'saldoInicial', 'createdAt', 'updatedAt']) &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') && data.ownerId == userId &&
+        data.empresaId is string && data.empresaId.size() >= 1 && data.empresaId.size() <= 128 &&
+        data.empresaId.matches('^[a-zA-Z0-9_\\-]+$') &&
+        data.nomeBanco is string && data.nomeBanco.size() >= 1 && data.nomeBanco.size() <= 140 &&
+        data.tipoConta is string && data.tipoConta.size() <= 20 &&
+        data.tipoConta in ['CORRENTE', 'POUPANCA', 'INVESTIMENTO', 'CAIXA_FISICO'] &&
+        (!('agencia' in data) || (data.agencia is string && data.agencia.size() <= 20)) &&
+        (!('numeroConta' in data) || (data.numeroConta is string && data.numeroConta.size() <= 40)) &&
+        data.saldoInicial is number &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidTransaction(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'empresaId', 'cnpj', 'tipo', 'descricao', 'categoria',
+        'centroDeCusto', 'valor', 'dataVencimento', 'dataCompetencia', 'status',
+        'formaPagamento', 'contaBancaria', 'favorecidoCliente', 'criadoEm',
+        'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'empresaId', 'cnpj', 'tipo', 'descricao', 'categoria',
+        'centroDeCusto', 'valor', 'dataVencimento', 'dataCompetencia', 'dataPagamento',
+        'status', 'formaPagamento', 'contaBancaria', 'favorecidoCliente',
+        'numeroDocumento', 'observacoes', 'criadoEm', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+      data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') && data.ownerId == userId &&
+      data.empresaId is string && data.empresaId.size() >= 1 && data.empresaId.size() <= 128 &&
+      data.empresaId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.cnpj is string && data.cnpj.size() >= 1 && data.cnpj.size() <= 18 &&
+      data.tipo is string && data.tipo.size() <= 10 && data.tipo in ['RECEITA', 'DESPESA'] &&
+      data.descricao is string && data.descricao.size() <= 250 &&
+      data.categoria is string && data.categoria.size() >= 1 && data.categoria.size() <= 120 &&
+      data.centroDeCusto is string && data.centroDeCusto.size() <= 120 &&
+      data.valor is number && data.valor >= 0 &&
+      data.dataVencimento is string && data.dataVencimento.size() == 10 && data.dataVencimento.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      data.dataCompetencia is string && data.dataCompetencia.size() == 10 && data.dataCompetencia.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+      (!('dataPagamento' in data) || (data.dataPagamento is string && data.dataPagamento.size() == 10 && data.dataPagamento.matches('^\\d{4}-\\d{2}-\\d{2}$'))) &&
+      data.status is string && data.status.size() <= 20 && data.status in ['PAGO', 'PENDENTE', 'ATRASADO', 'CANCELADO'] &&
+      data.formaPagamento is string && data.formaPagamento.size() <= 20 &&
+      data.formaPagamento in ['PIX', 'BOLETO', 'CARTAO_CREDITO', 'CARTAO_DEBITO', 'TED', 'DINHEIRO', 'OUTRO'] &&
+      data.contaBancaria is string && data.contaBancaria.size() <= 140 &&
+      data.favorecidoCliente is string && data.favorecidoCliente.size() <= 160 &&
+      (!('numeroDocumento' in data) || (data.numeroDocumento is string && data.numeroDocumento.size() <= 80)) &&
+      (!('observacoes' in data) || (data.observacoes is string && data.observacoes.size() <= 500)) &&
+      data.criadoEm is string && data.criadoEm.size() >= 1 && data.criadoEm.size() <= 40 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidAppUser(data, userId) {
+      return data.keys().hasAll([
+        'ownerId', 'username', 'nomeCompleto', 'cargo', 'senhaHash',
+        'ativo', 'criadoEm', 'createdAt', 'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId', 'username', 'nomeCompleto', 'cargo', 'senhaHash',
+        'ativo', 'criadoEm', 'createdAt', 'updatedAt'
+      ]) &&
+      data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+      data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') && data.ownerId == userId &&
+      data.username is string && data.username.size() >= 3 && data.username.size() <= 60 &&
+      data.username.matches('^[a-zA-Z0-9_.\\-]+$') &&
+      data.nomeCompleto is string && data.nomeCompleto.size() >= 1 && data.nomeCompleto.size() <= 140 &&
+      data.cargo is string && data.cargo.size() <= 20 && data.cargo in ['ADMIN', 'GERENTE', 'OPERADOR'] &&
+      data.senhaHash is string && data.senhaHash.size() >= 32 && data.senhaHash.size() <= 256 &&
+      data.ativo is bool &&
+      data.criadoEm is string && data.criadoEm.size() >= 1 && data.criadoEm.size() <= 40 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    // 4. Admins Marker Collection (read-only lookup for verified owners)
+    match /admins/{adminId} {
+      allow get: if isVerifiedUser() && isValidId(adminId) && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // 5. Root User Workspace Document (PII isolated strictly to Owner or Admin)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isVerifiedUser() && (isOwner(userId) || isAdmin()) && existing().ownerId == userId;
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserWorkspace(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        isValidUserWorkspace(incoming(), userId) &&
+        (isOwner(userId) || isAdmin()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'updatedAt']);
+      allow delete: if false;
+
+      // 5a. Companies Subcollection
+      match /companies/{companyId} {
+        allow get: if isValidId(userId) && isValidId(companyId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && existing().ownerId == userId;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(companyId) &&
+          isValidCompany(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidWorkspace(userId);
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(companyId) &&
+          isValidCompany(incoming(), userId) &&
+          (isOwner(userId) || isAdmin()) &&
+          hasValidWorkspace(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'cnpj', 'razaoSocial', 'nomeFantasia', 'regimeTributario', 'segmento',
+              'inscricaoEstadual', 'inscricaoMunicipal', 'telefone', 'email',
+              'corTema', 'logoUrl', 'saldoInicial', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(companyId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 5b. Categories Subcollection
+      match /categories/{categoryId} {
+        allow get: if isValidId(userId) && isValidId(categoryId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && existing().ownerId == userId;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(categoryId) &&
+          isValidCategory(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidWorkspace(userId);
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(categoryId) &&
+          isValidCategory(incoming(), userId) &&
+          (isOwner(userId) || isAdmin()) &&
+          hasValidWorkspace(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'empresaId', 'nome', 'tipo', 'grupoDRE', 'cor', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(categoryId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 5c. Bank Accounts Subcollection
+      match /bankAccounts/{accountId} {
+        allow get: if isValidId(userId) && isValidId(accountId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && existing().ownerId == userId;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(accountId) &&
+          isValidBankAccount(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidWorkspace(userId);
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(accountId) &&
+          isValidBankAccount(incoming(), userId) &&
+          (isOwner(userId) || isAdmin()) &&
+          hasValidWorkspace(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'empresaId', 'nomeBanco', 'tipoConta', 'agencia', 'numeroConta', 'saldoInicial', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(accountId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 5d. Transactions Subcollection
+      match /transactions/{transactionId} {
+        allow get: if isValidId(userId) && isValidId(transactionId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && existing().ownerId == userId;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(transactionId) &&
+          isValidTransaction(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidWorkspace(userId);
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(transactionId) &&
+          isValidTransaction(incoming(), userId) &&
+          (isOwner(userId) || isAdmin()) &&
+          hasValidWorkspace(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (existing().status != 'CANCELADO' || isAdmin()) &&
+          (
+            isAdmin() ||
+            (
+              // Action: Toggle settlement status
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'dataPagamento', 'updatedAt']) ||
+              // Action: Edit full transaction details
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'empresaId', 'cnpj', 'tipo', 'descricao', 'categoria', 'centroDeCusto',
+                'valor', 'dataVencimento', 'dataCompetencia', 'dataPagamento', 'status',
+                'formaPagamento', 'contaBancaria', 'favorecidoCliente',
+                'numeroDocumento', 'observacoes', 'updatedAt'
+              ])
+            )
+          );
+        allow delete: if isValidId(userId) && isValidId(transactionId) && (isOwner(userId) || isAdmin());
+      }
+
+      // 5e. App Users Subcollection (Private Credential Hashes)
+      match /appUsers/{appUserId} {
+        allow get: if isValidId(userId) && isValidId(appUserId) && (isOwner(userId) || isAdmin());
+        allow list: if (isOwner(userId) || isAdmin()) && existing().ownerId == userId;
+        allow create: if isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(appUserId) &&
+          isValidAppUser(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidWorkspace(userId);
+        allow update: if isSignedIn() &&
+          isValidId(userId) &&
+          isValidId(appUserId) &&
+          isValidAppUser(incoming(), userId) &&
+          (isOwner(userId) || isAdmin()) &&
+          hasValidWorkspace(userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'username', 'nomeCompleto', 'cargo', 'senhaHash', 'ativo', 'updatedAt'
+            ])
+          );
+        allow delete: if isValidId(userId) && isValidId(appUserId) && (isOwner(userId) || isAdmin());
+      }
+    }
+  }
+}

@@ -1,0 +1,447 @@
+{
+  "entities": {
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Root workspace document isolating a verified user's multi-company financial records.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "Verified owner email address."
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Owner display name."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when workspace was last updated."
+        }
+      },
+      "required": ["ownerId", "email", "createdAt", "updatedAt"]
+    },
+    "Company": {
+      "title": "Company",
+      "description": "Registered CNPJ business entity managed within the user's financial workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cnpj": {
+          "type": "string",
+          "minLength": 14,
+          "maxLength": 18
+        },
+        "razaoSocial": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "nomeFantasia": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "regimeTributario": {
+          "type": "string",
+          "enum": ["Simples Nacional", "Lucro Presumido", "Lucro Real", "MEI"]
+        },
+        "segmento": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "inscricaoEstadual": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "inscricaoMunicipal": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "telefone": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "corTema": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "saldoInicial": {
+          "type": "number"
+        },
+        "criadoEm": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "cnpj",
+        "razaoSocial",
+        "nomeFantasia",
+        "regimeTributario",
+        "segmento",
+        "corTema",
+        "criadoEm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Accounting category scoped optionally to a specific company CNPJ.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "empresaId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "nome": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "tipo": {
+          "type": "string",
+          "enum": ["RECEITA", "DESPESA"]
+        },
+        "grupoDRE": {
+          "type": "string",
+          "enum": [
+            "RECEITA_BRUTA",
+            "DEDUCAO_RECEITA",
+            "CUSTO_OPERACIONAL",
+            "DESPESA_ADMINISTRATIVA",
+            "DESPESA_COMERCIAL",
+            "DESPESA_PESSOAL",
+            "DESPESA_TRIBUTARIA",
+            "DESPESA_FINANCEIRA",
+            "OUTRAS"
+          ]
+        },
+        "cor": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "nome", "tipo", "grupoDRE", "createdAt", "updatedAt"]
+    },
+    "BankAccount": {
+      "title": "BankAccount",
+      "description": "Bank account or physical cash register linked to a company.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "empresaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nomeBanco": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "tipoConta": {
+          "type": "string",
+          "enum": ["CORRENTE", "POUPANCA", "INVESTIMENTO", "CAIXA_FISICO"]
+        },
+        "agencia": {
+          "type": "string",
+          "maxLength": 20
+        },
+        "numeroConta": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "saldoInicial": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "empresaId",
+        "nomeBanco",
+        "tipoConta",
+        "saldoInicial",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Transaction": {
+      "title": "Transaction",
+      "description": "Financial income or expense entry for cashflow, DRE, and accountability reports.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "empresaId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "cnpj": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 18
+        },
+        "tipo": {
+          "type": "string",
+          "enum": ["RECEITA", "DESPESA"]
+        },
+        "descricao": {
+          "type": "string",
+          "maxLength": 250
+        },
+        "categoria": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "centroDeCusto": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "valor": {
+          "type": "number"
+        },
+        "dataVencimento": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "dataCompetencia": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "dataPagamento": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["PAGO", "PENDENTE", "ATRASADO", "CANCELADO"]
+        },
+        "formaPagamento": {
+          "type": "string",
+          "enum": [
+            "PIX",
+            "BOLETO",
+            "CARTAO_CREDITO",
+            "CARTAO_DEBITO",
+            "TED",
+            "DINHEIRO",
+            "OUTRO"
+          ]
+        },
+        "contaBancaria": {
+          "type": "string",
+          "maxLength": 140
+        },
+        "favorecidoCliente": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "numeroDocumento": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "observacoes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "criadoEm": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "empresaId",
+        "cnpj",
+        "tipo",
+        "descricao",
+        "categoria",
+        "centroDeCusto",
+        "valor",
+        "dataVencimento",
+        "dataCompetencia",
+        "status",
+        "formaPagamento",
+        "contaBancaria",
+        "favorecidoCliente",
+        "criadoEm",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AppUser": {
+      "title": "AppUser",
+      "description": "Local system operator credentials (PBKDF2 salted hash) stored privately under the owner's workspace.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 60,
+          "pattern": "^[a-zA-Z0-9_.\\-]+$"
+        },
+        "nomeCompleto": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "cargo": {
+          "type": "string",
+          "enum": ["ADMIN", "GERENTE", "OPERADOR"]
+        },
+        "senhaHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 256
+        },
+        "ativo": {
+          "type": "boolean"
+        },
+        "criadoEm": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "username",
+        "nomeCompleto",
+        "cargo",
+        "senhaHash",
+        "ativo",
+        "criadoEm",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Workspace root document owned by the authenticated user."
+    },
+    "/users/{userId}/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Companies (CNPJs) belonging to the user workspace."
+    },
+    "/users/{userId}/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Accounting categories belonging to the user workspace."
+    },
+    "/users/{userId}/bankAccounts/{accountId}": {
+      "schema": { "$ref": "#/entities/BankAccount" },
+      "description": "Bank accounts and cash registers belonging to the user workspace."
+    },
+    "/users/{userId}/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/Transaction" },
+      "description": "Financial transactions belonging to the user workspace."
+    },
+    "/users/{userId}/appUsers/{appUserId}": {
+      "schema": { "$ref": "#/entities/AppUser" },
+      "description": "System operator login accounts (with salted PBKDF2 hashes) private to the workspace owner."
+    }
+  }
+}

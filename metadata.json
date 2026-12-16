@@ -1,0 +1,6 @@
+{
+  "name": "Gestão Financeira Multi-Empresa",
+  "description": "Sistema de gestão de contas a pagar e receber, fluxo de caixa e DRE com múltiplos ambientes por CNPJ.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
